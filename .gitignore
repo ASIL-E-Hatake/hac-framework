@@ -1,0 +1,43 @@
+# 保護対象（plugin/policy.md の区分。名前で除外する。雛形は除外しない）
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+.ssh/
+ssh_config
+id_rsa*
+id_dsa*
+id_ecdsa*
+id_ed25519*
+!id_*.pub
+*.pem
+*.key
+*.crt
+*.cer
+*.p12
+*.pfx
+*.jks
+*.keystore
+database.yml
+.pgpass
+.my.cnf
+pg_service.conf
+.aws/
+.azure/
+.config/gcloud/
+.kube/
+.npmrc
+.yarnrc.yml
+.pypirc
+.netrc
+
+# 一時ファイル・バックアップ
+*.bak
+*.tmp
+*.swp
+*.orig
+*~
+
+# 配布の ZIP
+/release/

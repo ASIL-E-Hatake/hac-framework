@@ -1,0 +1,12 @@
+{
+  "name": "hac-framework",
+  "owner": { "name": "ASIL-E-Hatake" },
+  "description": "HAC (Human-AI Communication) Framework for Claude Code",
+  "plugins": [
+    {
+      "name": "hac",
+      "source": "./plugin",
+      "description": "Lets you state intent in plain language: investigate-before-asking, risk-based autonomy, persistent project knowledge, and session handover."
+    }
+  ]
+}

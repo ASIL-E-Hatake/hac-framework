@@ -1,0 +1,8 @@
+{
+  "name": "hac",
+  "version": "0.2.0",
+  "description": "HAC (Human-AI Communication) Framework: investigate-before-asking, risk-based autonomy, persistent project knowledge, and session handover.",
+  "author": { "name": "ASIL-E-Hatake" },
+  "license": "MIT",
+  "keywords": ["hac", "communication", "handover", "safety"]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "inventory-viewer",
+  "version": "0.3.0",
+  "private": true,
+  "description": "倉庫の在庫一覧を表示する社内向け小規模Webアプリ",
+  "type": "commonjs",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/",
+    "deploy": "node scripts/deploy.js"
+  }
+}

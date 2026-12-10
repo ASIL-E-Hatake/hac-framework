@@ -1,0 +1,6 @@
+{
+  "permissions": {
+    "allow": ["Bash(python -m unittest:*)"],
+    "ask": ["Bash(git push:*)"]
+  }
+}
