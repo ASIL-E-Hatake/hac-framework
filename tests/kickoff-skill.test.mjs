@@ -26,6 +26,7 @@ test('kickoff: frontmatter names the Skill and lets Claude invoke it from plain 
 });
 
 const RULES = section(KICKOFF, '## Hard rules', '## 0. Preparation');
+const PREP_ALL = section(KICKOFF, '## 0. Preparation', '## 1. Manager flow');
 test('kickoff: documents only after dialogue; no estimate without ③, no assignment without ④', () => {
   assert.match(RULES, /Write a section of `kickoff\.md` only after the human has answered the checkpoint for it/);
   assert.match(RULES, /Never write an estimate that did not pass ③ or an assignment that did not pass ④/);
@@ -34,6 +35,19 @@ test('kickoff: questions need reading, at most 3 per checkpoint, reason in own w
   assert.match(RULES, /No yes\/no or "OK\?" questions/);
   assert.match(RULES, /At most 3 questions per checkpoint/);
   assert.match(RULES, /reason in the human's own words/);
+});
+test('kickoff: one AskUserQuestion per checkpoint; reasons only at decision points; re-ask once (2026-12-14)', () => {
+  assert.match(RULES, /Ask them in one `AskUserQuestion` call per checkpoint/);
+  assert.match(RULES, /Choosing a concrete option is a decision/);
+  assert.match(RULES, /only when \(a\) they choose against the findings or the specification, \(b\) the choice changes scope, estimate or assignment substantially[^]*\(c\) they assign people/);
+  assert.match(RULES, /Do not mark an option as recommended in cases \(a\) and \(b\)/);
+  assert.match(RULES, /Do not judge whether a reason is good or fits the option/);
+  assert.match(RULES, /ask again once; record the second answer as given/);
+});
+test('kickoff: creation is approved once in preparation (2026-12-14)', () => {
+  assert.match(RULES, /list them and get approval, once, in preparation/);
+  assert.match(RULES, /writing those files at each checkpoint needs no new approval in chat; anything else needs its own/);
+  assert.match(PREP_ALL, /\*\*Approval\.\*\* List everything this case will create and ask for approval once/);
 });
 test('kickoff: abandoned judgment is refused; second abandonment stops with only a stop record', () => {
   assert.match(RULES, /"全部任せる"/);
