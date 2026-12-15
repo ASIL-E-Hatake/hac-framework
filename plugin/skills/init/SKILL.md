@@ -37,6 +37,7 @@ Goal: after this, the user can give short natural-language requests and you can 
 | `.hac/status.md` | Add new questions/conflicts; mark an item `[resolved]` only with cited evidence of the resolution | Remove or reword items without evidence |
 | `.hac/local/` | Nothing (personal; `hac:handover` owns it) | Everything |
 | `.hac/.gitignore` | Create with `local/`, or append that line if missing | Other lines |
+| `.hac/verify.json` | Create or update only when the user turns the stop check on or off (step 4): `enabled` and `commands` | Other keys |
 | `repos/<name>/**` | Nothing (workspace mode reads repositories only) | Everything, including each repository's `.claude/settings.json` |
 | `CLAUDE.md` | Text between `<!-- HAC:BEGIN` and `<!-- HAC:END -->`; if no markers, append the block at the end; create the file if absent | Anything outside the markers. If markers are duplicated or unbalanced, change nothing and report |
 | `.claude/settings.json` | Add missing entries to `permissions.deny` / `permissions.ask` (in workspace mode, including approved copies of repository rules) | Existing keys, values, entries, order, formatting; never add `allow`; never touch `settings.local.json`. If the file does not parse as JSON, change nothing and show the rules for manual addition |
@@ -55,7 +56,7 @@ Goal: after this, the user can give short natural-language requests and you can 
 - **Scope.** Prefer git-tracked files (`git ls-files`). Without git, exclude `.git`, `node_modules`, `vendor`, `dist`, `build`, `out`, `target`, `.venv`, `venv`, `__pycache__`, `.next`, `.nuxt`, `coverage`, caches, lockfiles and generated/minified files. Count only what remains.
 - **Size.** Under about 150 such files: investigate directly. Larger: dispatch one or two `Explore` subagents in parallel (thoroughness "medium") with the brief below, and keep only their conclusions.
 
-> Investigate <root> (git-tracked source, config and docs only; skip dependencies, build output and generated files; never open protected files: .env* except templates, SSH config and keys, certificates and private keys, DB connection settings such as config/database.yml, cloud and package-registry credentials; if unsure, treat a file as protected and note only that it exists) and report each item labeled VERIFIED (with file:line), INFERRED (with reasoning) or UNKNOWN: (1) purpose and users; (2) languages, frameworks, key libraries with versions; (3) install/build/run/test/lint commands; (4) top-level structure a newcomer must know; (5) conventions and tooling configs; (6) commands that deploy, release, publish, migrate or change infrastructure, and what evidence shows about their target environment; (7) existing AI-agent rules and how they relate to the code. Report contradictions between docs, config and code explicitly. Modify nothing.
+> Investigate <root> (git-tracked source, config and docs only; skip dependencies, build output and generated files; never open protected files: .env* except templates, SSH config and keys, certificates and private keys, DB connection settings such as config/database.yml, cloud and package-registry credentials; if unsure, treat a file as protected and note only that it exists) and report each item labeled VERIFIED (with file:line), INFERRED (with reasoning) or UNKNOWN: (1) purpose and users; (2) languages, frameworks, key libraries with versions; (3) install/build/run/test/lint commands, and which of them are fast, reliable verification commands (lint, typecheck, unit tests; not watch mode, not slow end-to-end suites); (4) top-level structure a newcomer must know; (5) conventions and tooling configs; (6) commands that deploy, release, publish, migrate or change infrastructure, and what evidence shows about their target environment; (7) existing AI-agent rules and how they relate to the code. Report contradictions between docs, config and code explicitly. Modify nothing.
 
 - **Workspace mode.**
   - Per repository: scope with `git -C repos/<name> ls-files`; record the branch and commit (`git -C repos/<name> rev-parse --abbrev-ref HEAD`, `git -C repos/<name> rev-parse HEAD`). Give each large repository its own `Explore` subagent (small ones may share one), with the brief below and `<root>` set to `repos/<name>`.
@@ -83,7 +84,8 @@ Use the Templates below.
 Present one compact plan: files to create; exact text to append or merge into existing files; each permission rule with a few words on why (copied repository rules: original rule, repository, converted rule); rules left for manual review; conflicts found.
 
 - `--dry-run`: stop here. Do not ask for approval.
-- Otherwise ask once with AskUserQuestion: "Apply (Recommended)" / "Apply without permission rules" / "Cancel". If AskUserQuestion is unavailable, end your turn with the plan and the same three options.
+- Otherwise ask once with AskUserQuestion: "Apply (Recommended)" / "Apply without permission rules" / "Cancel". In the same call, ask about the **stop check** (a reminder, off by default): "Off" / "On". Explain in the option descriptions: when on, Claude is reminded once per change to run the verification commands before finishing; the reminder runs no commands itself, and Claude runs them with the usual permission prompts. If AskUserQuestion is unavailable, end your turn with the plan and the same options.
+- Stop check on: write `.hac/verify.json` as `{ "enabled": true, "commands": [<the verify commands>] }` (at most 5, only commands found in step 2). Off: create nothing; if the file exists, set `enabled` to `false`.
 - Apply only what was approved. If the user asks for a change, revise the plan, show what changed, and wait for explicit approval of the revised plan; a change request is not approval. If it is unclear what was approved, apply nothing and ask.
 - Never extend the approved plan while applying: no extra files, rules or edits.
 
@@ -96,7 +98,7 @@ Present one compact plan: files to create; exact text to append or merge into ex
 1. Understanding by area (purpose, stack, commands, structure, conventions, L3 operations), each marked VERIFIED / INFERRED / UNKNOWN.
 2. Conflicts found.
 3. Up to 3 questions that would most improve future work, each with your recommended answer. The user may answer now or ignore them.
-4. Next steps: commit `.hac/`, `CLAUDE.md` and `.claude/settings.json` to share with the team (`.hac/local/` stays personal). In workspace mode the root is not a git repository: say so, and that these files stay local unless the team decides how to share them. Then just ask for work in plain language; for a new case (investigation, estimate, assignment), `hac:kickoff` takes over.
+4. Next steps: commit `.hac/`, `CLAUDE.md` and `.claude/settings.json` to share with the team (`.hac/local/` stays personal). In workspace mode the root is not a git repository: say so, and that these files stay local unless the team decides how to share them. Then just ask for work in plain language; for a new case (investigation, estimate, assignment), `hac:kickoff` takes over; to implement a change or a case task, `hac:feature`; to fix a bug, `hac:bugfix`; to review changes, `hac:review`. Permission rules are never relaxed by init: if the user wants tests to run without prompts, they choose "don't ask again" in the prompt or add `allow` rules themselves.
 
 ## Templates
 
@@ -115,6 +117,7 @@ Each file's second line is the header. Every item carries exactly one label: [VE
 
 ## Commands
 - [VERIFIED] test: `<cmd>` (<file>)
+- [VERIFIED] verify: `<lint>`, `<typecheck>`, `<test>` (fast checks before finishing; no watch mode, no end-to-end suites) (<file>)
 
 ## Structure
 - [INFERRED] <dir>/ = <role>
@@ -214,7 +217,11 @@ AI-maintained project knowledge. Verify against the code before relying on it; r
   "permissions": {
     "deny": [
       "Read(.env)", "Read(.env.local)", "Read(.env.*.local)", "Read(.env.production)",
-      "Read(*.pem)", "Read(*.key)", "Read(id_rsa)", "Read(id_ed25519)"
+      "Read(*.pem)", "Read(*.key)", "Read(*.p12)", "Read(*.pfx)", "Read(*.jks)", "Read(*.keystore)",
+      "Read(id_rsa)", "Read(id_dsa)", "Read(id_ecdsa)", "Read(id_ed25519)", "Read(ssh_config)",
+      "Read(**/.ssh/**)", "Read(.pgpass)", "Read(.my.cnf)", "Read(pg_service.conf)", "Read(database.yml)",
+      "Read(**/.aws/credentials)", "Read(**/.kube/config)",
+      "Read(.npmrc)", "Read(.yarnrc.yml)", "Read(.pypirc)", "Read(.netrc)"
     ],
     "ask": [
       "Bash(git push:*)", "Bash(git reset --hard:*)", "Bash(git clean:*)",
