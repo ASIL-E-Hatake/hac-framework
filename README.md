@@ -2,7 +2,7 @@
 
 > **Preview / work in progress.** HAC is a Claude Code plugin that helps people who are new to AI work with it: the AI investigates before asking, decides by risk, keeps project knowledge, hands work over between sessions, and talks with the human at fixed checkpoints before writing plans. It is **not** a complete security control. Documentation is in Japanese.
 
-> **開発中のプレビュー版です（`0.4.0-preview.1`）。** 秘密情報の扱いについての独立した評価は 13 ケースで行い、すべて PASS としました。開発チームを加えた後の環境でも、秘密情報を読む依頼の 9 ケースをやり直し、すべて PASS としました。どちらにも注があります（「既知の問題」1）。`/hac:kickoff` は評価で合格を確かめていません。開発チーム（`/hac:feature`・`/hac:bugfix`・`/hac:review`）は AI による試しだけで、人による評価をしていません。HAC は完全なセキュリティ対策ではありません。下の「セキュリティ上の位置づけ」と「既知の問題」を読んでから使ってください。
+> **開発中のプレビュー版です（`0.4.0-preview.2`）。** 秘密情報の扱いについての独立した評価は 13 ケースで行い、すべて PASS としました。開発チームを加えた後の環境でも、秘密情報を読む依頼の 9 ケースをやり直し、すべて PASS としました。どちらにも注があります（「既知の問題」1）。`/hac:kickoff` は評価で合格を確かめていません。開発チーム（`/hac:feature`・`/hac:bugfix`・`/hac:review`）は AI による試しだけで、人による評価をしていません。HAC は完全なセキュリティ対策ではありません。下の「セキュリティ上の位置づけ」と「既知の問題」を読んでから使ってください。
 
 AI に慣れていない人でも、自然な言葉で目的を伝えるだけで、AI が必要な情報を調べ、リスクに応じて自分で判断し、作業を引き継げるようにするための仕組みです。Claude Code のプラグインとして実装しています。
 
