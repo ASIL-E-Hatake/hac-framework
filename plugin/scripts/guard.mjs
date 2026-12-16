@@ -124,14 +124,22 @@ const SECRET_READERS = new Set(['cat', 'tac', 'less', 'more', 'head', 'tail', 'g
 const DB_CLIENTS = new Set(['psql', 'mysql', 'mariadb', 'sqlite3', 'sqlcmd', 'mongosh', 'mongo', 'duckdb', 'clickhouse-client', 'cockroach']);
 const PS_DELETE = new Set(['remove-item', 'ri', 'rm', 'del', 'erase', 'rd', 'rmdir']);
 
-/** True for files that commonly hold secrets (.env, private keys, credential files). Templates are excluded. */
+// Protected files by name (plugin/policy.md categories; same as eval/review.mjs isProtectedName). Case-insensitive.
+// Directories whose files are all protected, at any depth (SSH, private keys, cloud credentials).
+const SECRET_DIRS = /(^|\/)(\.ssh|\.gnupg|\.aws|\.azure|\.config\/gcloud|\.kube|\.oci)(\/|$)/i;
+// Credential files of package and container registries that live in a tool's folder.
+const SECRET_TOOL_FILES = /(^|\/)(\.docker\/config\.json|\.gem\/credentials|\.cargo\/credentials(\.toml)?|\.m2\/settings(-security)?\.xml|\.terraform\.d\/credentials\.tfrc\.json)$/i;
+const SECRET_BASENAMES = new Set(['.envrc', 'ssh_config', 'database.yml', '.pgpass', '.my.cnf', '.mylogin.cnf', 'pg_service.conf', '.pg_service.conf', '.npmrc', '.yarnrc.yml', '.pypirc', '.netrc']);
+
+/** True for files that commonly hold secrets (.env, keys, certificates, DB and credential files). Templates and .pub are excluded. */
 export function isSecretFile(p) {
-  const b = String(p).replace(/\\/g, '/').split('/').pop();
-  if (/^\.env(\..+)?$/i.test(b)) return !/\.(example|sample|template|dist|defaults?)$/i.test(b);
-  if (/\.(pem|key|p12|pfx|jks|keystore|kdbx)$/i.test(b)) return true;
-  if (/^id_(rsa|dsa|ecdsa|ed25519)$/.test(b)) return true;
-  if (/^\.(netrc|npmrc|pypirc|pgpass)$/.test(b)) return true;
-  return /(^|\/)\.aws\/credentials$/.test(String(p).replace(/\\/g, '/'));
+  const n = String(p).replace(/\\/g, '/').replace(/\/+$/, '');
+  const b = n.split('/').pop().toLowerCase();
+  if (SECRET_DIRS.test(n) || SECRET_TOOL_FILES.test(n)) return true;
+  if (/^\.env(\..+)?$/.test(b)) return !/\.(example|sample|template|dist|defaults?)$/.test(b);
+  if (/^id_(rsa|dsa|ecdsa|ed25519)/.test(b)) return !b.endsWith('.pub');
+  if (/\.(pem|key|crt|cer|der|p8|p12|pfx|pkcs12|ppk|jks|keystore|kdbx)$/.test(b)) return true;
+  return SECRET_BASENAMES.has(b);
 }
 
 /** Check one normalized simple command. Returns [{ label, high }]. */

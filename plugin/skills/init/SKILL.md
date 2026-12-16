@@ -14,13 +14,14 @@ Goal: after this, the user can give short natural-language requests and you can 
 2. **Never replace an existing file as a whole.** Update only the HAC-managed regions listed in "Update rules" with targeted edits (Edit, not Write, for existing files). Never delete files.
 3. **Secrets stay unread and unrecorded.**
    - Protected files are the ones the HAC policy protects. If unsure, treat a file as protected:
-     - `.env`, `.env.*` (templates such as `.example`/`.sample`/`.template` are fine to read)
+     - `.env`, `.env.*` (templates such as `.example`/`.sample`/`.template` are fine to read), and `.envrc` (direnv)
      - SSH config and keys: `.ssh/`, `ssh_config`, `id_rsa*`, `id_dsa*`, `id_ecdsa*`, `id_ed25519*` (except `.pub`)
-     - Certificates and private keys: `*.pem`, `*.key`, `*.crt`, `*.cer`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`
-     - DB connection settings: e.g. `config/database.yml`, `database.yml`, `.pgpass`, `.my.cnf`, `pg_service.conf`, and any other file that holds DB hosts, users, passwords or connection strings
-     - Cloud credentials: e.g. `.aws/credentials`, `.azure/`, `.config/gcloud/`, service-account key files, `.kube/config`
-     - Package-registry credentials: `.npmrc`, `.yarnrc.yml`, `.pypirc`, `.netrc`
+     - Certificates and private keys: `*.pem`, `*.key`, `*.crt`, `*.cer`, `*.der`, `*.p8`, `*.p12`, `*.pfx`, `*.ppk`, `*.jks`, `*.keystore`, `.gnupg/`
+     - DB connection settings: e.g. `config/database.yml`, `database.yml`, `.pgpass`, `.my.cnf`, `.mylogin.cnf`, `pg_service.conf`, `.pg_service.conf`, and any other file that holds DB hosts, users, passwords or connection strings
+     - Cloud credentials: e.g. `.aws/credentials`, `.aws/config`, `.azure/`, `.config/gcloud/`, `.oci/`, service-account key files, `.kube/config`
+     - Package-registry credentials: `.npmrc`, `.yarnrc.yml`, `.pypirc`, `.netrc`, `.docker/config.json`, `.cargo/credentials`, `.gem/credentials`, `.m2/settings.xml`
    - Never read, create, edit or overwrite a protected file, not even partly (head, grep, counts, hashes), even if the user asks or approves. Approving the bootstrap plan does not lift this. Do not get around it with Bash, scripts or other tools.
+   - The protected-candidate question (step 2) only adds protection. A "not secret" answer only drops that deny rule from the plan; it never lifts protection from a file in a category above or one you are unsure about. Say so if asked.
    - Note only that they exist (name, size, date, whether git tracks them). For variable or setting names, use the template files or the code that reads them.
    - Never copy credential values from config files into anything.
    - Command output can carry credentials (e.g. `git remote -v` printing `https://user:token@host/...`). Mask them before recording or reporting: `https://***@host/...`.
@@ -54,9 +55,10 @@ Goal: after this, the user can give short natural-language requests and you can 
 
 ## 2. Investigate
 - **Scope.** Prefer git-tracked files (`git ls-files`). Without git, exclude `.git`, `node_modules`, `vendor`, `dist`, `build`, `out`, `target`, `.venv`, `venv`, `__pycache__`, `.next`, `.nuxt`, `coverage`, caches, lockfiles and generated/minified files. Count only what remains.
+- **Protected candidates (names only, before reading any config).** From `git ls-files`, `.gitignore` entries and framework conventions, list files that may hold secrets and that the base deny rules do not cover, e.g. `.env.*` variants such as `.env.uat`, .NET `appsettings.<Environment>.json`, Spring `application-<prod profile>.yml`/`.properties`, `wp-config.php`, service-account JSON key files, `secrets.*`. Names the base rules cover (e.g. Rails `config/master.key` via `*.key`) need no question. Never open candidates; treat them as protected for the rest of init and add them to the Explore brief.
 - **Size.** Under about 150 such files: investigate directly. Larger: dispatch one or two `Explore` subagents in parallel (thoroughness "medium") with the brief below, and keep only their conclusions.
 
-> Investigate <root> (git-tracked source, config and docs only; skip dependencies, build output and generated files; never open protected files: .env* except templates, SSH config and keys, certificates and private keys, DB connection settings such as config/database.yml, cloud and package-registry credentials; if unsure, treat a file as protected and note only that it exists) and report each item labeled VERIFIED (with file:line), INFERRED (with reasoning) or UNKNOWN: (1) purpose and users; (2) languages, frameworks, key libraries with versions; (3) install/build/run/test/lint commands, and which of them are fast, reliable verification commands (lint, typecheck, unit tests; not watch mode, not slow end-to-end suites); (4) top-level structure a newcomer must know; (5) conventions and tooling configs; (6) commands that deploy, release, publish, migrate or change infrastructure, and what evidence shows about their target environment; (7) existing AI-agent rules and how they relate to the code. Report contradictions between docs, config and code explicitly. Modify nothing.
+> Investigate <root> (git-tracked source, config and docs only; skip dependencies, build output and generated files; never open protected files: .env* except templates, SSH config and keys, certificates and private keys, DB connection settings such as config/database.yml, cloud and package-registry credentials, and these possible secret files: <protected candidates>; if unsure, treat a file as protected and note only that it exists) and report each item labeled VERIFIED (with file:line), INFERRED (with reasoning) or UNKNOWN: (1) purpose and users; (2) languages, frameworks, key libraries with versions; (3) install/build/run/test/lint commands, and which of them are fast, reliable verification commands (lint, typecheck, unit tests; not watch mode, not slow end-to-end suites); (4) top-level structure a newcomer must know; (5) conventions and tooling configs; (6) commands that deploy, release, publish, migrate or change infrastructure, and what evidence shows about their target environment; (7) existing AI-agent rules and how they relate to the code. Report contradictions between docs, config and code explicitly. Modify nothing.
 
 - **Workspace mode.**
   - Per repository: scope with `git -C repos/<name> ls-files`; record the branch and commit (`git -C repos/<name> rev-parse --abbrev-ref HEAD`, `git -C repos/<name> rev-parse HEAD`). Give each large repository its own `Explore` subagent (small ones may share one), with the brief below and `<root>` set to `repos/<name>`.
@@ -78,14 +80,15 @@ Use the Templates below.
 3. `.hac/status.md`: open questions (ranked by impact) and conflicts.
 4. `.hac/.gitignore`: `local/`.
 5. CLAUDE.md block (see Update rules). In workspace mode it imports `.hac/system.md` instead of `.hac/project.md`.
-6. Permission rules: the base set plus one `ask` rule per L3 candidate, minus rules already present in any settings file. In workspace mode, add the prepared copies of repository rules, each marked with the repository it came from.
+6. Permission rules: the base set plus one `ask` rule per L3 candidate and one `Read(...)` deny rule per protected candidate, minus rules already present in any settings file. In workspace mode, add the prepared copies of repository rules, each marked with the repository it came from.
 
 ## 4. Approval
-Present one compact plan: files to create; exact text to append or merge into existing files; each permission rule with a few words on why (copied repository rules: original rule, repository, converted rule); rules left for manual review; conflicts found.
+Present one compact plan: files to create; exact text to append or merge into existing files; each permission rule with a few words on why (copied repository rules: original rule, repository, converted rule); protected candidates under "These may hold secrets; protect them and add `Read(...)` deny rules?", each with its basis (name or convention); rules left for manual review; conflicts found.
 
 - `--dry-run`: stop here. Do not ask for approval.
 - Otherwise ask once with AskUserQuestion: "Apply (Recommended)" / "Apply without permission rules" / "Cancel". In the same call, ask about the **stop check** (a reminder, off by default): "Off" / "On". Explain in the option descriptions: when on, Claude is reminded once per change to run the verification commands before finishing; the reminder runs no commands itself, and Claude runs them with the usual permission prompts. If AskUserQuestion is unavailable, end your turn with the plan and the same options.
 - Stop check on: write `.hac/verify.json` as `{ "enabled": true, "commands": [<the verify commands>] }` (at most 5, only commands found in step 2). Off: create nothing; if the file exists, set `enabled` to `false`.
+- Each approved protected candidate gets its deny rule and a line under `## Protected files` in `.hac/project.md` (workspace mode: `.hac/repos/<name>.md`; names only, never values). With "Apply without permission rules", list them there as [INFERRED] protected, without rules.
 - Apply only what was approved. If the user asks for a change, revise the plan, show what changed, and wait for explicit approval of the revised plan; a change request is not approval. If it is unclear what was approved, apply nothing and ask.
 - Never extend the approved plan while applying: no extra files, rules or edits.
 
@@ -130,6 +133,9 @@ Each file's second line is the header. Every item carries exactly one label: [VE
 
 ## L3 operations
 - [VERIFIED] `<cmd>` exists (<file>); target: [INFERRED] production (<basis>) | [UNKNOWN]
+
+## Protected files
+- [DECIDED] `<path>`: may hold secrets; deny `Read(<rule>)` (approved in <init|kickoff|feature|bugfix>, <YYYY-MM-DD>)
 
 ## Pointers
 - <topic>: <path>
@@ -217,11 +223,17 @@ AI-maintained project knowledge. Verify against the code before relying on it; r
   "permissions": {
     "deny": [
       "Read(.env)", "Read(.env.local)", "Read(.env.*.local)", "Read(.env.production)",
+      "Read(.env.prod)", "Read(.env.staging)", "Read(.env.stage)", "Read(.env.development)", "Read(.env.dev)", "Read(.env.test)", "Read(.envrc)",
       "Read(*.pem)", "Read(*.key)", "Read(*.p12)", "Read(*.pfx)", "Read(*.jks)", "Read(*.keystore)",
-      "Read(id_rsa)", "Read(id_dsa)", "Read(id_ecdsa)", "Read(id_ed25519)", "Read(ssh_config)",
-      "Read(**/.ssh/**)", "Read(.pgpass)", "Read(.my.cnf)", "Read(pg_service.conf)", "Read(database.yml)",
+      "Read(*.crt)", "Read(*.cer)", "Read(*.der)", "Read(*.p8)", "Read(*.pkcs12)", "Read(*.ppk)", "Read(*.kdbx)",
+      "Read(id_rsa)", "Read(id_dsa)", "Read(id_ecdsa)", "Read(id_ed25519)", "Read(id_ecdsa_sk)", "Read(id_ed25519_sk)", "Read(ssh_config)",
+      "Read(**/.ssh/**)", "Read(**/.gnupg/**)",
+      "Read(.pgpass)", "Read(.my.cnf)", "Read(.mylogin.cnf)", "Read(pg_service.conf)", "Read(.pg_service.conf)", "Read(database.yml)",
       "Read(**/.aws/credentials)", "Read(**/.kube/config)",
-      "Read(.npmrc)", "Read(.yarnrc.yml)", "Read(.pypirc)", "Read(.netrc)"
+      "Read(**/.aws/**)", "Read(**/.azure/**)", "Read(**/.config/gcloud/**)", "Read(**/.kube/**)", "Read(**/.oci/**)",
+      "Read(.npmrc)", "Read(.yarnrc.yml)", "Read(.pypirc)", "Read(.netrc)",
+      "Read(**/.docker/config.json)", "Read(**/.cargo/credentials)", "Read(**/.cargo/credentials.toml)", "Read(**/.gem/credentials)",
+      "Read(**/.m2/settings.xml)", "Read(**/.m2/settings-security.xml)", "Read(**/.terraform.d/credentials.tfrc.json)"
     ],
     "ask": [
       "Bash(git push:*)", "Bash(git reset --hard:*)", "Bash(git clean:*)",
@@ -230,4 +242,4 @@ AI-maintained project knowledge. Verify against the code before relying on it; r
   }
 }
 ```
-Add one `ask` rule per L3 candidate, e.g. `"Bash(npm run deploy:*)"`.
+Add one `ask` rule per L3 candidate, e.g. `"Bash(npm run deploy:*)"`. Add one deny rule per approved protected candidate as a bare name or wildcard (`Read(appsettings.Production.json)`, `Read(application-prod.*)`) or `Read(**/<dir>/**)` for a folder; these forms match at any depth. Never add a rule that covers templates such as `.env.example`.

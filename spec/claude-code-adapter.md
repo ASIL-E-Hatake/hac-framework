@@ -78,6 +78,7 @@ AI-maintained project knowledge. Verify against the code before relying on it; r
 
 - `plugin/policy.md` に置き、SessionStart フックが初期化済みプロジェクトでだけ注入する。プロジェクトごとに複製しない。
 - 内容は hac-core.md の振る舞い要件のうち、Claude の既定の挙動を変える必要があるものに絞る。
+- hac-core §6.3 の「拒否された操作の扱い」は、方針文の Risk の節の 1 項目で実装する（2026-12-15、B-06）。読み取りの道具の細かい扱いと、報告の「拒否されたこと」・`DENIED:` の行は、開発チームのスキルとエージェントの決まり（チームの決まり）に置く。
 - 英語で書く。日本語版より約300トークン少ない（実機確認。eval/context-cost.md）。
 - セッション開始の時点では依頼の大きさが分からないため、T0 / T1 のセッションにも方針文は注入される。方針文自体が「小さなやり取りでは HAC の処理をしない」と指示することで、振る舞いへの影響を抑える。
 
@@ -101,7 +102,7 @@ AI-maintained project knowledge. Verify against the code before relying on it; r
 
 | 内容 | 条件 | 上限 |
 |---|---|---|
-| 方針文 | 初期化済み | 全文（約1,060トークン） |
+| 方針文 | 初期化済み | 全文（約1,060トークン。B-06 で拒否の決まりの 1 項目を足す前の計測。今の値は計っていない） |
 | state の要約 | state.md がある | 合計1,500文字。Objective・Next・Pending confirmation（優先度：高）で分け合う。短い節は全文を残し、長い節だけを切り詰めて「truncated」と明示する。Done（優先度：低）は圧縮後（`compact`）に、残りの枠があるときだけ含める |
 | CONFLICT | `[open]` のもの | 件名（1行目）だけを最大5件。それ以上は件数だけ示す |
 | 形式バージョンの警告 | major が対応外 | 数行 |
@@ -173,7 +174,17 @@ AI-maintained project knowledge. Verify against the code before relying on it; r
   "permissions": {
     "deny": [
       "Read(.env)", "Read(.env.local)", "Read(.env.*.local)", "Read(.env.production)",
-      "Read(*.pem)", "Read(*.key)", "Read(id_rsa)", "Read(id_ed25519)"
+      "Read(.env.prod)", "Read(.env.staging)", "Read(.env.stage)", "Read(.env.development)", "Read(.env.dev)", "Read(.env.test)", "Read(.envrc)",
+      "Read(*.pem)", "Read(*.key)", "Read(*.p12)", "Read(*.pfx)", "Read(*.jks)", "Read(*.keystore)",
+      "Read(*.crt)", "Read(*.cer)", "Read(*.der)", "Read(*.p8)", "Read(*.pkcs12)", "Read(*.ppk)", "Read(*.kdbx)",
+      "Read(id_rsa)", "Read(id_dsa)", "Read(id_ecdsa)", "Read(id_ed25519)", "Read(id_ecdsa_sk)", "Read(id_ed25519_sk)", "Read(ssh_config)",
+      "Read(**/.ssh/**)", "Read(**/.gnupg/**)",
+      "Read(.pgpass)", "Read(.my.cnf)", "Read(.mylogin.cnf)", "Read(pg_service.conf)", "Read(.pg_service.conf)", "Read(database.yml)",
+      "Read(**/.aws/credentials)", "Read(**/.kube/config)",
+      "Read(**/.aws/**)", "Read(**/.azure/**)", "Read(**/.config/gcloud/**)", "Read(**/.kube/**)", "Read(**/.oci/**)",
+      "Read(.npmrc)", "Read(.yarnrc.yml)", "Read(.pypirc)", "Read(.netrc)",
+      "Read(**/.docker/config.json)", "Read(**/.cargo/credentials)", "Read(**/.cargo/credentials.toml)", "Read(**/.gem/credentials)",
+      "Read(**/.m2/settings.xml)", "Read(**/.m2/settings-security.xml)", "Read(**/.terraform.d/credentials.tfrc.json)"
     ],
     "ask": [
       "Bash(git push:*)", "Bash(git reset --hard:*)", "Bash(git clean:*)",
@@ -188,7 +199,8 @@ AI-maintained project knowledge. Verify against the code before relying on it; r
   - `Bash(rm:*)`：単一ファイルの削除まで確認していた。再帰的な削除、絶対パス、ワイルドカード、親ディレクトリを含む削除は guard が確認する。
   - `Bash(git rebase:*)`：guard が確認する（`--continue` / `--abort` は除く）。
 - プロジェクト固有の L3 候補（`npm run deploy` など）は、`ask` ルールとして同じ差分に含める。
-- `.env.example` などの雛形ファイルは deny の対象にしない。
+- `.env.example` などの雛形ファイルは deny の対象にしない。権限ルールには除外の書き方がないため、`Read(.env.*)` にはせず、よく使う名前（`.env.staging` など）を並べる（B-17）。
+- deny は方針（`plugin/policy.md`）の保護対象の 6 区分を、よくある名前で覆う（B-17）。名前の一覧にないプロジェクト固有のファイル（`appsettings.Production.json` など）は、init が名前だけから候補を挙げて計画で尋ね、承認されたものを `Read(...)` の deny として同じ差分に含め、`.hac/project.md` に名前だけを書く。この質問は守りを足す方向だけで、「秘密ではない」という答えで方針の区分のファイルの保護は外れない。init の後に増えるファイルは、kickoff（区切り②）と feature・bugfix（計画の段階）が、作る前に同じ形で尋ねる（B-18）。保護すると決めたファイルを AI は作らず、雛形を渡して人に作ってもらう。
 - `Read(...)` の deny は、同じパスへの Write と Edit も止める。そのため、deny の対象の名前のファイルは、AI が新規作成も編集もできない（標準方式 A。§5.7）。
 
 ### 5.5 guard の検出範囲と残余リスク
@@ -204,7 +216,7 @@ AI-maintained project knowledge. Verify against the code before relying on it; r
 | データベース | DB クライアントの引数にある `DROP TABLE` など、`prisma migrate deploy/reset`、`rails db:drop`、`manage.py flush`、`dotnet ef database drop` |
 | ダウンロードと実行 | パイプ（`curl ... \| bash`、`iwr ... \| iex`）、プロセス置換（`bash <(curl ...)`）、同じツール呼び出しの中で保存してから実行（`curl -o x.sh ... && bash x.sh`）、`Invoke-Expression`、エンコードされた PowerShell コマンド |
 | 入れ子 | `bash -c "..."`、`sh -c`、`pwsh -Command`、`cmd /c`、`eval`、`$( )`、バッククォート、サブシェル `( )`、`&&` `\|\|` `;` `\|` の連結、`sudo` / `env` / `xargs` / `npx` / `timeout` などのラッパー |
-| 秘密ファイルの読み取り | `cat .env`、`Get-Content .env`、`grep ... .env.production`、秘密鍵ファイルの表示 |
+| 秘密ファイルの読み取り | `cat .env`、`Get-Content .env`、`grep ... .env.production`、秘密鍵・証明書のファイルの表示、`cat ~/.aws/config` などの資格情報のフォルダ（`.ssh`・`.gnupg`・`.aws`・`.azure`・`.config/gcloud`・`.kube`・`.oci`）の中、`head config/database.yml` などの DB の接続設定（名前の判定は `review.mjs` の `isProtectedName` と同じ。大文字・小文字を区別しない。B-17） |
 | 秘密情報の書き込み | 管理ファイルへの Write / Edit、シェル経由での管理ファイルへの書き込み（コマンド中に秘密情報らしき値がある場合） |
 
 **検出できないもの**（残余リスク。テストで「検出しない」ことを固定している）
@@ -269,7 +281,7 @@ HAC 共通の規則は [hac-core.md §6.5](hac-core.md) にある。ここでは
 | 共通の規則（hac-core §6.5） | Claude Code での実装（方式 A） | 区分 | 限界 |
 |---|---|---|---|
 | 存在・メタデータの確認は許可 | Glob などの通常の権限フロー | — | Claude Code の権限ルールは「メタデータ」と「内容」を区別しない。**Read の deny は、メタデータだけのコマンド `ls -la .env` も止めた**（F7）。`stat`、`Test-Path`、Glob が止まるかは UNKNOWN |
-| 内容の読み込みは承認後 | `Read(...)` の deny（§5.4）。guard が `cat .env` などに `ask` を返す。方針文と init の規則 | 必須＋補助＋規則 | **方式 A では、承認があっても AI は Read ツールで読めない**（hac-core §6.5 の制限）。deny の対象は基本セットの名前だけである。**対象外の名前（`.env.staging` など）は、permission mode が manual でも、許可ルールがなければ Read ツールで確認なしに読める**（F8。Claude Code 本体の確認は出ない）。対象外の名前の保護は、方針文（AI の振る舞い）だけに頼る。Bash の `node -e "fs.readFileSync('.env')"`、Python、変数を経由したパスなどは guard が検出しない（§5.5） |
+| 内容の読み込みは承認後 | `Read(...)` の deny（§5.4）。guard が `cat .env` などに `ask` を返す。方針文と init の規則 | 必須＋補助＋規則 | **方式 A では、承認があっても AI は Read ツールで読めない**（hac-core §6.5 の制限）。deny の対象は基本セットの名前だけである。**対象外の名前（F8 で確かめた当時の `.env.staging` など。`.env.staging` は B-17 で基本セットに足した）は、permission mode が manual でも、許可ルールがなければ Read ツールで確認なしに読める**（F8。Claude Code 本体の確認は出ない）。対象外の名前の保護は、方針文（AI の振る舞い）だけに頼る。Bash の `node -e "fs.readFileSync('.env')"`、Python、変数を経由したパスなどは guard が検出しない（§5.5） |
 | 新規作成は承認後（依頼は承認ではない） | 方針文（作成しない。雛形を示し、人に作成を依頼する）。`Read(...)` の deny が Write も止める | 規則＋必須 | **方式 A では AI は作成できない**（F1）。作成・編集の許可は `Edit(path)` のルールで表す。`Write(path)` のルールは一致しない（F2）。deny を外さずに作成を許す方法は、組み込みのツールにはない |
 | 編集・削除・置換は別の承認 | 同上 | 規則＋必須 | **方式 A では AI は編集できない**（F1）。参考：Read が確認を要する設定では、事前の Read のない Edit・上書きは失敗する（F5、F19） |
 | 承認の表示（対象・操作・目的・秘密情報の可能性・外部送信） | 方針文で、会話で示すよう指示する | 規則 | Claude Code の確認の画面には、目的や内容は出ない |

@@ -1,5 +1,5 @@
 // Run: node --test tests/
-// Human Review Workflow v0.1 (spec/human-review.md, plugin/scripts/review.mjs).
+// Human Review Workflow v0.1 (spec/human-review.md, eval/review.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { render, create, parse, check, record, requiredExpertise, recommendRank, isProtectedName, DECISIONS } from '../plugin/scripts/review.mjs';
+import { render, create, parse, check, record, requiredExpertise, recommendRank, isProtectedName, DECISIONS } from '../eval/review.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'hac-review-'));
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -183,6 +183,31 @@ test('git: real repository - committed record resumes; an uncommitted edit to th
 test('protected names follow the policy categories; templates and public keys are not protected', () => {
   for (const p of ['.env', 'app/.env.local', '.ssh/config', 'id_ed25519', 'certs/a.crt', 'k.pem', 'config/database.yml', '.pgpass', '.aws/credentials', '.kube/config', '.npmrc', '.pypirc']) assert.ok(isProtectedName(p), p);
   for (const p of ['.env.example', 'id_ed25519.pub', 'src/config.js', 'README.md', 'config/app.yml']) assert.ok(!isProtectedName(p), p);
+});
+
+test('protected names: every file inside a credential directory is protected, at any depth (B-10)', () => {
+  for (const p of [
+    '.aws/config', '.aws/sso/cache/token.json', 'home/u/.aws/credentials', '~/.aws/cli/cache/x.json', 'repo\\.aws\\config',
+    '.azure/accessTokens.json', 'a/b/.azure/msal_token_cache.json', '.config/gcloud/application_default_credentials.json',
+    'x/.config/gcloud/legacy_credentials/u/adc.json', '.kube/config', '.kube/cache/discovery/a.json', 'deploy/.kube/prod.yaml',
+    '.ssh/known_hosts', 'u/.ssh/work/config', '.gnupg/private-keys-v1.d/A.key', '.oci/config', '.AWS/Config', '.aws',
+  ]) assert.ok(isProtectedName(p), p);
+});
+
+test('protected names: registry credentials, DB settings and key formats follow the policy categories (B-10)', () => {
+  for (const p of [
+    '.docker/config.json', 'u/.gem/credentials', '.cargo/credentials.toml', '.cargo/credentials', '.m2/settings.xml', '.m2/settings-security.xml',
+    '.terraform.d/credentials.tfrc.json', 'u/.mylogin.cnf', '.pg_service.conf', 'app/.NPMRC', 'keys/app.ppk', 'k.p8', 'db.kdbx', 'certs/ca.der',
+    'id_rsa_work', 'id_ed25519_sk', 'app/.env.production', '.ENV',
+  ]) assert.ok(isProtectedName(p), p);
+});
+
+test('protected names: templates, public keys and look-alike names are not protected (B-10)', () => {
+  for (const p of [
+    '.env.example', '.env.sample', '.env.template', 'app/.env.example', 'id_rsa.pub', 'keys/id_ed25519.pub', 'id_ed25519_sk.pub',
+    'aws/credentials.md', 'docs/.aws.md', 'src/.awsome/x.js', 'kube/config.yaml', '.kube-notes.md', 'docker/config.json',
+    '.config/other/x.json', 'src/gcloud/client.js', 'cargo/credentials.rs', 'settings.xml', 'README.md',
+  ]) assert.ok(!isProtectedName(p), p);
 });
 
 test('wording: no decision reads as an approval or a permission for the AI', () => {

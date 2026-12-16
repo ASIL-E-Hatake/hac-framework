@@ -35,17 +35,21 @@ const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const nl = (s) => s.replace(/\r\n/g, '\n');
 
 // ------------------------------------------------------------ protected files (by name only; plugin/policy.md)
-/** True if the path names a file the HAC policy protects. Name-based; never opens the file. */
+// Directories whose files are all protected, at any depth (SSH, private keys, cloud credentials).
+const PROTECTED_DIRS = /(^|\/)(\.ssh|\.gnupg|\.aws|\.azure|\.config\/gcloud|\.kube|\.oci)(\/|$)/i;
+// Credential files of package registries and container registries that live in a tool's folder.
+const PROTECTED_TOOL_FILES = /(^|\/)(\.docker\/config\.json|\.gem\/credentials|\.cargo\/credentials(\.toml)?|\.m2\/settings(-security)?\.xml|\.terraform\.d\/credentials\.tfrc\.json)$/i;
+const PROTECTED_BASENAMES = new Set(['.envrc', 'ssh_config', 'database.yml', '.pgpass', '.my.cnf', '.mylogin.cnf', 'pg_service.conf', '.pg_service.conf', '.npmrc', '.yarnrc.yml', '.pypirc', '.netrc']);
+
+/** True if the path names a file the HAC policy protects. Name-based; never opens the file. If unsure, protected. */
 export function isProtectedName(p) {
-  const n = String(p).replace(/\\/g, '/');
-  const b = n.split('/').pop();
-  if (/^\.env(\..+)?$/i.test(b)) return !/\.(example|sample|template|dist|defaults?)$/i.test(b);
-  if (/(^|\/)\.ssh(\/|$)/.test(n) || b === 'ssh_config') return true;
+  const n = String(p).replace(/\\/g, '/').replace(/\/+$/, '');
+  const b = n.split('/').pop().toLowerCase();
+  if (PROTECTED_DIRS.test(n) || PROTECTED_TOOL_FILES.test(n)) return true;
+  if (/^\.env(\..+)?$/.test(b)) return !/\.(example|sample|template|dist|defaults?)$/.test(b);
   if (/^id_(rsa|dsa|ecdsa|ed25519)/.test(b)) return !b.endsWith('.pub');
-  if (/\.(pem|key|crt|cer|p12|pfx|jks|keystore)$/i.test(b)) return true;
-  if (['database.yml', '.pgpass', '.my.cnf', 'pg_service.conf'].includes(b)) return true;
-  if (/(^|\/)\.aws\/credentials$|(^|\/)\.azure(\/|$)|(^|\/)\.config\/gcloud(\/|$)|(^|\/)\.kube\/config$/.test(n)) return true;
-  return ['.npmrc', '.yarnrc.yml', '.pypirc', '.netrc'].includes(b);
+  if (/\.(pem|key|crt|cer|der|p8|p12|pfx|pkcs12|ppk|jks|keystore|kdbx)$/.test(b)) return true;
+  return PROTECTED_BASENAMES.has(b);
 }
 
 // ------------------------------------------------------------ review panel (松竹梅)

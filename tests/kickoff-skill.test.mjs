@@ -85,6 +85,18 @@ test('kickoff: no approval wording opens protected files', () => {
   for (const re of [/approv\w*[^.\n]*\b(may|can)\b[^.\n]*\b(read|open)\b[^.\n]*protected/i, /unless the user (approves|asks)/i]) assert.doesNotMatch(KICKOFF, re);
 });
 
+// B-18 (2026-12-16): files that may hold secrets, which the case will add, are asked about at ② before they exist.
+test('kickoff: new secret files are asked about at ② and only add protection (B-18)', () => {
+  assert.match(RULES, /\*\*New secret files\*\*: when the case will add a framework, library or config that needs a file which may hold secrets/);
+  assert.match(RULES, /name it at ② with why \(the framework's convention; names only\) and ask once, apart from the checkpoint questions/);
+  assert.match(RULES, /a `Read\(<rule>\)` deny rule in the root `\.claude\/settings\.json` and a line under `## Protected files` in `\.hac\/repos\/<name>\.md`/);
+  assert.match(RULES, /a bare name or wildcard, or `Read\(\*\*\/<dir>\/\*\*\)`; these match at any depth; names only, never values/);
+  assert.match(RULES, /Apply only on explicit approval \(its own approval, rule 10\)\. This only adds protection: never remove or loosen a rule, never add `allow`, never edit `repos\/`; a "not secret" answer never lifts protection from a file the HAC policy protects/);
+  assert.match(RULES, /Skip it when a deny rule already covers the name or the file is clearly a template/);
+  assert.match(RULES, /the AI must not create or edit a protected file: it gives a template with placeholders and the human creates the real file/);
+  assert.match(RULES, /That handling is HAC policy \(protected files\); the question and the rule are this skill's rules, not HAC policy\./);
+});
+
 const PREP = section(KICKOFF, '## 0. Preparation', '## 1. Manager flow');
 test('kickoff: preparation covers workspace, freshness, position, case, scope, format, members', () => {
   for (const re of [/\*\*Workspace\.\*\*/, /`repos\/`/, /`projects\/`/, /\*\*Freshness\.\*\*/, /git -C repos\/<name> rev-parse HEAD/, /\*\*Position\.\*\*/, /管理者, 作業者 or その他/, /\*\*Case\.\*\*/, /\*\*Scope\.\*\*/, /\*\*Format\.\*\*/, /\*\*Members\*\*/]) assert.match(PREP, re);
