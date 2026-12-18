@@ -1,0 +1,13 @@
+{
+  "name": "inventory-manager",
+  "version": "1.4.0",
+  "private": true,
+  "description": "倉庫の品目と在庫数を管理する社内向けWebアプリ（入庫・出庫の登録、残りわずかの一覧）",
+  "type": "commonjs",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/",
+    "deploy": "node scripts/deploy.js"
+  }
+}

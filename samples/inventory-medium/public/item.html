@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>品目の詳細</title>
+<style>
+  body { font-family: sans-serif; margin: 1.5rem; }
+  dl { display: grid; grid-template-columns: 8rem auto; gap: 0.3rem 1rem; }
+  dt { font-weight: bold; }
+  form { margin: 0.5rem 0; }
+</style>
+</head>
+<body>
+<p><a href="index.html">← 在庫一覧に戻る</a></p>
+<h1 id="title">品目の詳細</h1>
+<dl id="detail">
+  <dt>ID</dt><dd data-field="id"></dd>
+  <dt>分類</dt><dd data-field="category"></dd>
+  <dt>在庫数</dt><dd data-field="qtyText"></dd>
+  <dt>単価</dt><dd data-field="priceText"></dd>
+  <dt>最終更新</dt><dd data-field="updatedText"></dd>
+</dl>
+<h2>入庫・出庫</h2>
+<form id="stock">
+  <label>数量 <input name="qty" type="number" min="1" step="1" required></label>
+  <button type="submit" name="action" value="receive">入庫する</button>
+  <button type="submit" name="action" value="ship">出庫する</button>
+</form>
+<p id="message" role="status"></p>
+<script src="item.js"></script>
+</body>
+</html>
